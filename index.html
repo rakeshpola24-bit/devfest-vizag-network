@@ -57,6 +57,12 @@ main{max-width:640px;margin:0 auto;padding:14px 16px 28px}
 /* ---------- chips ---------- */
 .chiprow{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
 .chiprow::-webkit-scrollbar{display:none}
+.chiprow.wrap{flex-wrap:wrap;overflow:visible;padding-bottom:4px}
+@media (max-width:480px){
+  .chiprow.wrap{gap:6px}
+  .chiprow.wrap .chip{font-size:13px;padding:6px 11px;min-height:34px}
+  .chiprow.wrap .chip .swatch{width:7px;height:7px}
+}
 .chip{
   flex:none;border:1px solid var(--line);background:#fff;color:var(--muted);
   border-radius:999px;padding:7px 13px;font-size:13.5px;font-weight:600;white-space:nowrap;
@@ -94,6 +100,34 @@ main{max-width:640px;margin:0 auto;padding:14px 16px 28px}
 .pin:hover circle.dot,.pin.sel circle.dot{stroke:#111;stroke-width:3}
 .plus{font-size:9.5px;font-weight:800;fill:#5f6066}
 .you-tag{font-size:8.5px;font-weight:800;fill:#111}
+.you-live-tag{font-size:10px;font-weight:800;fill:#1A73E8;paint-order:stroke;stroke:#fff;stroke-width:3.4px;stroke-linejoin:round}
+.scale line{stroke:#8a8b90;stroke-width:1.6}
+.scale text{font-size:9px;font-weight:700;fill:#8a8b90;text-anchor:middle}
+
+/* ---------- location bar ---------- */
+.locbar{
+  display:flex;gap:11px;align-items:flex-start;margin:10px 0 0;
+  background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--shadow);
+}
+.locbar .ic{
+  width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:#f2f0e8;color:#8a8b90;
+}
+.locbar.on .ic{background:#e8f1fd;color:#1A73E8}
+.locbar.asking .ic{background:#e8f1fd;color:#1A73E8}
+.locbar.warn .ic{background:#fdf3d9;color:#8a5b00}
+.locbar .lb-main{flex:1;min-width:0}
+.locbar .lb-t{font-size:13.5px;font-weight:800;line-height:1.3}
+.locbar .lb-s{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45}
+.locbar .lb-act{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.locbar .lb-act button{
+  border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;
+  font-size:12.5px;font-weight:700;min-height:34px;
+}
+.locbar .lb-act button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.loc-dot{width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px rgba(26,115,232,.16)}
+@keyframes locpulse{0%{box-shadow:0 0 0 0 rgba(26,115,232,.4)}70%{box-shadow:0 0 0 10px rgba(26,115,232,0)}100%{box-shadow:0 0 0 0 rgba(26,115,232,0)}}
+.locbar.asking .loc-dot{animation:locpulse 1.4s infinite}
 
 /* ---------- cards / lists ---------- */
 .sect{margin:16px 0 0}
@@ -122,6 +156,7 @@ ul.people li:last-child{border-bottom:0}
 .pill.track{color:#fff}
 .pill.sample{background:#fff3cd;color:#7a5b00}
 .pill.met{background:#e6f3ea;color:#17683a}
+.pill.dist{background:#e8f1fd;color:#1257b0}
 .btn{
   border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;
   min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
@@ -263,11 +298,12 @@ ul.people li:last-child{border-bottom:0}
       <button type="button" data-act="hide-samples">Hide samples</button>
     </div>
 
-    <div class="chiprow" id="trackChips" role="group" aria-label="Filter by track"></div>
+    <div class="chiprow wrap" id="trackChips" role="group" aria-label="Filter by track"></div>
 
     <div class="mapwrap">
       <div id="mapHost"></div>
     </div>
+    <div class="locbar off" id="locBar"></div>
     <p class="note" style="margin:8px 2px 0" id="mapNote"></p>
 
     <div class="sect">
@@ -286,7 +322,7 @@ ul.people li:last-child{border-bottom:0}
       <div class="card">
         <ul class="people" id="nearList"></ul>
       </div>
-      <p class="note" style="margin:10px 2px 0">Scan someone's card QR with your phone camera and they land on your map. Nothing leaves this phone.</p>
+      <p class="note" style="margin:10px 2px 0" id="nearNote">Scan someone's card QR with your phone camera and they land on your map. Nothing leaves this phone.</p>
     </div>
   </section>
 
@@ -365,12 +401,28 @@ const CONFIG = {
     passUrl: 'https://konfhub.com/devfest2026'
   },
 
+  /* The venue sits on real coordinates, and the zone box below is drawn on
+     top of them, so a phone's GPS dot and the zones agree with each other.
+     Anchor: VMRDA Children's Arena (the old VUDA Children Theatre),
+     Siripuram Junction Road, Siripuram, Visakhapatnam 530001.
+     Wikipedia: 17.720527, 83.319318. OSM node 1134100272: 17.720553, 83.319205.
+     The two agree within about 15 m; this is the midpoint.
+     metersW / metersH = how much ground the 400 x 520 box covers, so the map
+     scale is 0.30 m per unit. Widen them to show more ground around the hall. */
+  venue: {
+    note: 'Zone names are placeholders until the real hall layout is confirmed.',
+    geo: {
+      lat: 17.720540,
+      lon: 83.319250,
+      metersW: 120,
+      metersH: 156,
+      label: "VMRDA Children's Arena"
+    },
+
   /* Zone names are PLACEHOLDERS until the real VMRDA Children's Arena
      layout is confirmed. Edit label / sub / x,y,w,h here and the map,
      the zone picker, the cards and the board all follow.
-     Coordinates are in a 400 x 520 box. */
-  venue: {
-    note: 'Zone names are placeholders until the real hall layout is confirmed.',
+     Coordinates are in a 400 x 520 box on top of the real venue anchor above. */
     zones: [
       { id: 'main',    label: 'Main Hall',           sub: 'Talks + panel',    x: 14,  y: 14,  w: 222, h: 244, tone: 'blue'  },
       { id: 'labs',    label: 'Hands-on Hall',       sub: 'Labs all day',     x: 246, y: 14,  w: 140, h: 150, tone: 'green' },
@@ -482,6 +534,130 @@ function toast (msg) {
 }
 function clampStr (v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
 
+/* ---- 3b. REAL COORDINATES -------------------------------------------- */
+/* The map box is 400 x 520 units and covers metersW x metersH of real ground
+   centred on the venue anchor, so every point on the map has a latitude and
+   longitude, and every latitude and longitude has a point on the map. */
+const GEO = (function () {
+  const g = CONFIG.venue.geo;
+  const M_PER_UNIT = g.metersW / 400;
+  const M_PER_DEG_LAT = 110540;
+  const M_PER_DEG_LON = 111320 * Math.cos(g.lat * Math.PI / 180);
+  function toXY (lat, lon) {
+    return {
+      x: 200 + ((lon - g.lon) * M_PER_DEG_LON) / M_PER_UNIT,
+      y: 260 - ((lat - g.lat) * M_PER_DEG_LAT) / M_PER_UNIT
+    };
+  }
+  function toLatLon (x, y) {
+    return {
+      lat: g.lat + ((260 - y) * M_PER_UNIT) / M_PER_DEG_LAT,
+      lon: g.lon + ((x - 200) * M_PER_UNIT) / M_PER_DEG_LON
+    };
+  }
+  function zoneCentre (zone) { return toLatLon(zone.x + zone.w / 2, zone.y + zone.h / 2); }
+  function inBox (x, y) { return x >= 0 && x <= 400 && y >= 0 && y <= 520; }
+  return {
+    mPerUnit: M_PER_UNIT, toXY: toXY, toLatLon: toLatLon,
+    zoneCentre: zoneCentre, inBox: inBox, label: g.label, lat: g.lat, lon: g.lon
+  };
+})();
+
+function metresBetween (aLat, aLon, bLat, bLon) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (bLat - aLat) * rad, dLon = (bLon - aLon) * rad;
+  const h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function fmtDist (m) {
+  if (m == null) return '';
+  if (m < 100) return '~' + Math.round(m) + ' m';
+  if (m < 1000) return '~' + Math.round(m / 10) * 10 + ' m';
+  return '~' + (m / 1000).toFixed(1) + ' km';
+}
+function distLabel (m) {
+  if (m == null) return '';
+  return m < 12 ? 'right here' : fmtDist(m) + ' away';
+}
+
+/* ---- 3c. LIVE LOCATION ----------------------------------------------- */
+/* Asked for only when someone taps the button, never on first paint. If the
+   browser says no, or the fix is rough, the page says so in one line and
+   everything else keeps working. */
+const loc = { status: 'idle', lat: null, lon: null, acc: null, at: 0, note: '', watch: null };
+
+function locFresh () { return loc.status === 'on' && loc.lat != null && loc.lon != null; }
+function locPoor () { return locFresh() && loc.acc != null && loc.acc > 80; }
+function locInVenue () { return locFresh() && GEO.inBox(GEO.toXY(loc.lat, loc.lon).x, GEO.toXY(loc.lat, loc.lon).y); }
+function locToVenue () { return locFresh() ? metresBetween(loc.lat, loc.lon, GEO.lat, GEO.lon) : null; }
+function locDistanceTo (p) {
+  if (!locFresh()) return null;
+  const z = zoneOf(p.zone);
+  if (!z) return null;
+  const c = GEO.zoneCentre(z);
+  return metresBetween(loc.lat, loc.lon, c.lat, c.lon);
+}
+function locClearWatch () {
+  if (loc.watch != null && navigator.geolocation) {
+    try { navigator.geolocation.clearWatch(loc.watch); } catch (e) {}
+  }
+  loc.watch = null;
+}
+function stopLocation () {
+  locClearWatch();
+  loc.status = 'idle'; loc.lat = null; loc.lon = null; loc.acc = null; loc.note = ''; loc.at = 0;
+  renderAll();
+  toast('Location off. Everything else works the same.');
+}
+function onFix (pos) {
+  const c = pos.coords;
+  const moved = locFresh() ? metresBetween(loc.lat, loc.lon, c.latitude, c.longitude) : 1e9;
+  const accMoved = loc.acc == null || c.accuracy == null ? 1e9 : Math.abs(c.accuracy - loc.acc);
+  loc.status = 'on';
+  loc.lat = c.latitude; loc.lon = c.longitude;
+  loc.acc = c.accuracy == null ? null : c.accuracy;
+  loc.at = pos.timestamp || Date.now();
+  loc.note = '';
+  if (moved > 1.5 || accMoved > 5) renderAll();
+}
+function onLocError (err) {
+  locClearWatch();
+  const code = err && err.code;
+  if (code === 1) {
+    loc.status = 'denied';
+    loc.note = 'Your browser blocked location for this page. Allow it in the site settings, then tap Retry.';
+  } else if (code === 2) {
+    loc.status = 'error';
+    loc.note = 'Your phone could not get a fix. Tap Retry, or step outside for a moment.';
+  } else {
+    loc.status = 'error';
+    loc.note = 'Getting your location timed out. Tap Retry.';
+  }
+  loc.lat = null; loc.lon = null; loc.acc = null;
+  renderAll();
+}
+function askLocation () {
+  if (!('geolocation' in navigator)) {
+    loc.status = 'unsupported';
+    loc.note = 'This browser cannot share location. The map and the list still work without it.';
+    renderAll();
+    return;
+  }
+  if (loc.watch != null) return;
+  loc.status = 'asking'; loc.note = '';
+  renderAll();
+  try {
+    loc.watch = navigator.geolocation.watchPosition(onFix, onLocError, {
+      enableHighAccuracy: true, maximumAge: 15000, timeout: 25000
+    });
+  } catch (e) {
+    loc.status = 'unsupported';
+    loc.note = 'This browser cannot share location. The map and the list still work without it.';
+    renderAll();
+  }
+}
+
 /* ---- 4. PEOPLE ------------------------------------------------------- */
 function everyone () {
   const out = [];
@@ -566,11 +742,53 @@ function renderChips () {
 }
 
 /* ---- 7. THE MAP ------------------------------------------------------ */
+function scaleBarSVG () {
+  const len = 30 / GEO.mPerUnit;          /* 30 m in map units */
+  const x = 18, y = 506;
+  return '<g class="scale" pointer-events="none">' +
+    '<line x1="' + x + '" y1="' + y + '" x2="' + (x + len) + '" y2="' + y + '"/>' +
+    '<line x1="' + x + '" y1="' + (y - 3) + '" x2="' + x + '" y2="' + (y + 3) + '"/>' +
+    '<line x1="' + (x + len) + '" y1="' + (y - 3) + '" x2="' + (x + len) + '" y2="' + (y + 3) + '"/>' +
+    '<text x="' + (x + len / 2) + '" y="' + (y - 6) + '">30 m</text></g>';
+}
+
+function locMarkerSVG () {
+  const p = GEO.toXY(loc.lat, loc.lon);
+  const inset = 12;
+  const x = p.x.toFixed(1), y = p.y.toFixed(1);
+  let out = '<g class="you-live" pointer-events="none">';
+  if (GEO.inBox(p.x, p.y)) {
+    const accR = Math.min(170, Math.max(11, (loc.acc || 25) / GEO.mPerUnit));
+    out += '<circle cx="' + x + '" cy="' + y + '" r="' + accR.toFixed(1) + '" fill="#1A73E8" fill-opacity=".08" ' +
+           'stroke="#1A73E8" stroke-opacity=".3" stroke-width="1.1" stroke-dasharray="3 3.4"/>';
+    out += '<circle cx="' + x + '" cy="' + y + '" r="8.5" fill="#1A73E8" stroke="#fff" stroke-width="3"/>';
+    out += '<text class="you-live-tag" x="' + x + '" y="' + (p.y - 15).toFixed(1) + '" text-anchor="middle">YOU</text>';
+  } else {
+    /* off the map: park the marker on the edge, pointing the way they are */
+    const cx = Math.min(400 - inset, Math.max(inset, p.x));
+    const cy = Math.min(520 - inset, Math.max(inset, p.y));
+    const ang = Math.atan2(p.y - 260, p.x - 200) * 180 / Math.PI;
+    const tx = cx + Math.cos(ang * Math.PI / 180) * 15;
+    const ty = cy + Math.sin(ang * Math.PI / 180) * 15;
+    out += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="8.5" fill="#1A73E8" stroke="#fff" stroke-width="3"/>';
+    out += '<path d="M' + (tx + 6) + ' ' + ty + ' L' + (tx - 4) + ' ' + (ty - 5) + ' L' + (tx - 4) + ' ' + (ty + 5) + ' Z" ' +
+           'fill="#1A73E8" transform="rotate(' + ang.toFixed(1) + ' ' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ')"/>';
+    const ly = cy > 460 ? cy - 16 : cy + 24;
+    out += '<text class="you-live-tag" x="' + cx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="middle">YOU</text>';
+  }
+  out += '</g>';
+  return out;
+}
+
 function renderMap () {
+  const live = locFresh();
   const people = filtered().filter(p => zoneOf(p.zone));
   const byZone = {};
   CONFIG.venue.zones.forEach(z => { byZone[z.id] = []; });
-  people.forEach(p => { if (byZone[p.zone]) byZone[p.zone].push(p); });
+  people.forEach(p => {
+    if (p.mine && live) return;            /* the live dot is you when location is on */
+    if (byZone[p.zone]) byZone[p.zone].push(p);
+  });
 
   const CELL = 32, PAD = 16, R = 10;
   let svg = '<svg id="mapSvg" viewBox="0 0 400 520" role="img" aria-label="Floor plan with people pinned by zone">';
@@ -631,6 +849,8 @@ function renderMap () {
     svg += '</g>';
   });
 
+  svg += scaleBarSVG();
+  if (live) svg += locMarkerSVG();
   svg += '</svg>';
   $('#mapHost').innerHTML = svg;
   const svgEl = $('#mapSvg');
@@ -648,6 +868,7 @@ function renderMap () {
 
 /* ---- 8. NEAR YOU ----------------------------------------------------- */
 function renderNear () {
+  const live = locFresh();
   const mine = myZone();
   const me = state.me;
   const list = filtered().filter(p => !p.mine).map(p => {
@@ -655,11 +876,23 @@ function renderNear () {
     if (mine && p.zone === mine) score += 6;
     if (me && p.track === me.track) score += 3;
     if (isMet(p.id)) score -= 1;
-    return { p, score };
-  }).sort((a, b) => b.score - a.score || a.p.name.localeCompare(b.p.name));
+    return { p, score, d: locDistanceTo(p) };
+  });
+  if (live) {
+    /* real distance first; the zone and track hints only break ties */
+    list.sort((a, b) =>
+      (a.d == null ? 1e9 : a.d) - (b.d == null ? 1e9 : b.d) ||
+      b.score - a.score || a.p.name.localeCompare(b.p.name));
+  } else {
+    list.sort((a, b) => b.score - a.score || a.p.name.localeCompare(b.p.name));
+  }
 
-  $('#nearHead').textContent = mine ? 'Near you - ' + zoneLabel(mine) : 'People here';
+  $('#nearHead').textContent = live ? 'Nearest to you' : (mine ? 'Near you - ' + zoneLabel(mine) : 'People here');
   $('#nearCount').textContent = list.length + (list.length === 1 ? ' person' : ' people');
+  const nearNote = $('#nearNote');
+  if (nearNote) nearNote.textContent = live
+    ? 'Distances are from your live position to the zone each person picked, so treat them as a rough guide. Say hi only saves someone to this phone.'
+    : 'Scan someone\'s card QR with your phone camera and they land on your map. Nothing leaves this phone.';
 
   const host = $('#nearList');
   if (!list.length) {
@@ -668,7 +901,7 @@ function renderNear () {
     return;
   }
 
-  host.innerHTML = list.map(({ p }) => {
+  host.innerHTML = list.map(({ p, d }) => {
     const c = trackColor(p.track);
     const met = isMet(p.id);
     return '<li data-pid="' + p.id + '">' +
@@ -682,6 +915,7 @@ function renderNear () {
         '<div class="person-sub">' + esc([p.role, p.company].filter(Boolean).join(' · ')) + '</div>' +
         '<div class="person-ask">' + esc(p.about) + '</div>' +
         '<div class="row" style="margin-top:7px;gap:6px">' +
+          (d == null ? '' : '<span class="pill dist">' + esc(distLabel(d)) + '</span>') +
           '<span class="pill track" style="background:' + c + ';color:' + textColorFor(c) + '">' + esc(trackLabel(p.track)) + '</span>' +
           '<span class="pill">' + esc(zoneLabel(p.zone)) + '</span>' +
         '</div>' +
@@ -790,7 +1024,7 @@ function renderCard () {
       '<div class="field"><label for="f-about">Ask me about</label>' +
         '<input id="f-about" maxlength="90" placeholder="Compose, offline-first apps, or where to eat in Vizag" value="' + esc(draft.about) + '">' +
         '<div class="help">One line. This is what people read when they decide to walk up to you.</div></div>' +
-      '<div class="field"><label>Track</label><div class="chiprow" id="formTracks"></div></div>' +
+      '<div class="field"><label>Track</label><div class="chiprow wrap" id="formTracks"></div></div>' +
       '<div class="grid2">' +
         '<div class="field half"><label for="f-kind">You are a</label><select id="f-kind">' +
           CONFIG.kinds.map(k => '<option value="' + k.id + '"' + (k.id === draft.kind ? ' selected' : '') + '>' + esc(k.label) + '</option>').join('') +
@@ -942,6 +1176,7 @@ function openPerson (id) {
       (p.sample ? '<span class="pill sample">demo card</span>' : '') +
     '</div>' +
     '<div class="row" style="margin-top:12px;gap:6px">' +
+      (locDistanceTo(p) == null ? '' : '<span class="pill dist">' + esc(distLabel(locDistanceTo(p))) + '</span>') +
       '<span class="pill track" style="background:' + c + ';color:' + textColorFor(c) + '">' + esc(trackLabel(p.track)) + '</span>' +
       '<span class="pill">' + esc(kindLabel(p.kind)) + '</span>' +
       '<span class="pill">' + esc(zoneLabel(p.zone)) + '</span>' +
@@ -1043,14 +1278,74 @@ function renderBoard () {
   $('#boardHolder').innerHTML = html;
 }
 
+/* ---- 14. LOCATION BAR ------------------------------------------------ */
+const PIN_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">' +
+  '<path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+
+function renderLoc () {
+  const host = $('#locBar');
+  if (!host) return;
+  let tone = 'off', icon = PIN_ICON, title = '', sub = '', acts = '';
+
+  if (loc.status === 'idle') {
+    title = 'Find people near you';
+    sub = 'Turn on location and the map puts you on it, and the list sorts by how far each person really is. Your phone asks once; nothing is uploaded.';
+    acts = '<button class="pri" data-act="loc-on">Use my location</button>' +
+           '<button data-act="loc-dismiss">Not now</button>';
+  } else if (loc.status === 'asking') {
+    tone = 'asking';
+    icon = '<span class="loc-dot"></span>';
+    title = 'Finding your position…';
+    sub = 'If your phone shows a prompt, tap Allow.';
+    acts = '<button data-act="loc-off">Cancel</button>';
+  } else if (loc.status === 'on') {
+    tone = locPoor() ? 'warn' : 'on';
+    icon = locPoor() ? '<b style="font-size:15px">!</b>' : '<span class="loc-dot"></span>';
+    title = 'Location on' + (loc.acc == null ? '' : ' · ±' + Math.round(loc.acc) + ' m');
+    if (locPoor()) {
+      sub = 'The fix is rough right now. It usually sharpens in a few seconds; tap Refresh if it does not.';
+    } else if (!locInVenue()) {
+      const away = locToVenue();
+      sub = 'You are about ' + fmtDist(away).replace('~', '') + ' from ' + GEO.label +
+            ', so your dot sits on the edge of the map.';
+    } else {
+      sub = 'The blue dot on the map is you, and the list below is sorted nearest first.';
+    }
+    acts = '<button data-act="loc-retry">Refresh</button><button data-act="loc-off">Turn off</button>';
+  } else if (loc.status === 'dismissed') {
+    title = 'Location is off';
+    sub = 'Turn it on any time to see yourself on the map and sort people by distance.';
+    acts = '<button data-act="loc-on">Turn on location</button>';
+  } else if (loc.status === 'unsupported') {
+    title = 'This browser cannot share location';
+    sub = loc.note || 'The map and the list still work without it.';
+  } else {
+    tone = 'warn';
+    icon = '<b style="font-size:15px">!</b>';
+    title = loc.status === 'denied' ? 'Location is blocked' : 'No fix yet';
+    sub = loc.note;
+    acts = '<button class="pri" data-act="loc-retry">Retry</button>';
+  }
+
+  host.className = 'locbar ' + tone;
+  host.innerHTML =
+    '<span class="ic">' + icon + '</span>' +
+    '<div class="lb-main">' +
+      '<div class="lb-t">' + esc(title) + '</div>' +
+      '<div class="lb-s">' + esc(sub) + '</div>' +
+      (acts ? '<div class="lb-act">' + acts + '</div>' : '') +
+    '</div>';
+}
+
 function renderAll () {
   renderChips();
   renderMap();
   renderNear();
   renderQuest();
-  $('#mapNote').textContent = state.hideSamples
-    ? 'Zone names are organiser placeholders, not wayfinding for the real venue yet. Demo cards are hidden.'
-    : 'Zone names are organiser placeholders, not wayfinding for the real venue yet. Pins with a dashed ring are demo cards.';
+  renderLoc();
+  $('#mapNote').textContent = 'The map is drawn to real coordinates for ' + GEO.label +
+    ', so the blue dot and the zones line up. Zone names are organiser placeholders, not wayfinding yet. ' +
+    (state.hideSamples ? 'Demo cards are hidden.' : 'Pins with a dashed ring are demo cards.');
   $('#previewBanner').style.display = state.hideSamples ? 'none' : 'flex';
   const st = $('#sampleToggle');
   if (st) st.textContent = state.hideSamples ? 'Show sample cards' : 'Hide sample cards';
@@ -1084,6 +1379,10 @@ document.addEventListener('click', e => {
   const id = el.getAttribute('data-id');
 
   if (act === 'hi') { sayHi(id); return; }
+  if (act === 'loc-on') { askLocation(); return; }
+  if (act === 'loc-off') { stopLocation(); return; }
+  if (act === 'loc-retry') { locClearWatch(); askLocation(); return; }
+  if (act === 'loc-dismiss') { loc.status = 'dismissed'; renderAll(); return; }
   if (act === 'close-sheet') { closeSheet(); return; }
   if (act === 'showqr') { openMyQR(); return; }
   if (act === 'close-sheet-and-edit') { closeSheet(); draft = Object.assign(cardDraft(), state.me || {}); state.me = null; saveState(); setTab('card'); renderCard(); hydrateLogos(); return; }
